@@ -230,19 +230,24 @@ static void ne10_fft_generate_twiddles_line_int32 (ne10_fft_cpx_int32_t * twiddl
     ne10_int32_t j, k;
     ne10_float32_t phase;
     const ne10_float64_t pi = NE10_PI;
+    const ne10_int32_t power_of_two = nfft > 0 && (nfft & (nfft - 1)) == 0;
+    // Scaling by a power of two is exact and can be done before the loop.
+    const ne10_float64_t phase_base = -2 * pi * fstride / (power_of_two ? nfft : 1);
 
-    for (j = 0; j < mstride; j++)
+    for (k = 1; k < radix; k++) // twiddle = (1, 0) when k = 0
     {
-        for (k = 1; k < radix; k++) // phase = 1 when k = 0
+        const ne10_float64_t phase_step = phase_base * k;
+        for (j = 0; j < mstride; j++)
         {
-            phase = -2 * pi * fstride * k * j / nfft;
+            const ne10_float64_t angle = phase_step * j;
+            phase = power_of_two ? angle : angle / nfft;
 
             ne10_fft_cpx_int32_t *tw = &twiddles[mstride * (k - 1) + j];
 
             tw->r = (ne10_int32_t) floor (0.5f + NE10_F2I32_MAX * cos(phase));
             tw->i = (ne10_int32_t) floor (0.5f + NE10_F2I32_MAX * sin(phase));
-        } // radix
-    } // mstride
+        } // mstride
+    } // radix
 }
 
 ne10_fft_cpx_int32_t* ne10_fft_generate_twiddles_int32 (ne10_fft_cpx_int32_t * twiddles,
